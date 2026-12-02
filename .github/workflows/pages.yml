@@ -38,6 +38,9 @@ jobs:
       - name: Normalize math delimiters
         run: python3 scripts/normalize-math.py content
 
+      - name: Normalize image links
+        run: python3 scripts/normalize-links.py content
+
       - name: Get Quartz
         run: git clone --depth 1 --branch v4.5.2 https://github.com/jackyzha0/quartz.git .quartz
 
