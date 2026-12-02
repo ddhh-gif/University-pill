@@ -1,0 +1,66 @@
+name: Deploy notes to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '概率论/**'
+      - '电工/**'
+      - '马原/**'
+      - '大物/**'
+      - 'config/**'
+      - 'scripts/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Assemble content
+        run: bash scripts/assemble-content.sh
+
+      - name: Normalize math delimiters
+        run: python3 scripts/normalize-math.py content
+
+      - name: Get Quartz
+        run: git clone --depth 1 --branch v4.5.2 https://github.com/jackyzha0/quartz.git .quartz
+
+      - name: Configure Quartz
+        run: cp config/quartz.config.ts .quartz/quartz.config.ts
+
+      - name: Install dependencies
+        run: cd .quartz && npm ci
+
+      - name: Build
+        run: cd .quartz && npx quartz build --directory ../content --output ../public
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
