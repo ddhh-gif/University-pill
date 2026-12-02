@@ -9,12 +9,18 @@ import pathlib
 import posixpath
 import re
 import sys
+import urllib.parse
 
 # Markdown 图片语法
 IMG = re.compile(r"(!\[[^\]]*\]\()([^)\n]+)(\))")
 # Obsidian 嵌入；只有带目录的相对路径需要处理（OFM 会误当成仓库根路径）
 EMBED = re.compile(r"(!\[\[)([^\]|#]+)((?:[#|][^\]]*)?)(\]\])")
 ASSET_EXT = {".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".pdf"}
+
+
+def encode(path: str) -> str:
+    # 空格/中文必须编码，否则 Markdown ![](...) 遇到空格会直接不解析
+    return urllib.parse.quote(path, safe="/-._~")
 
 
 def rewrite(url: str, base: str, root: pathlib.Path) -> str:
@@ -26,10 +32,10 @@ def rewrite(url: str, base: str, root: pathlib.Path) -> str:
     if ext not in ASSET_EXT:
         return url
     # 已经是相对 content 根的路径就不再重复加前缀
-    if (root / path).is_file():
+    if (root / urllib.parse.unquote(path)).is_file():
         return url
     joined = posixpath.normpath(posixpath.join(base, path))
-    return joined + (sep + anchor)
+    return encode(joined) + (sep + anchor)
 
 
 def process(path: pathlib.Path, root: pathlib.Path) -> bool:
@@ -47,7 +53,7 @@ def process(path: pathlib.Path, root: pathlib.Path) -> bool:
             return m.group(0)
         if (root / base / target).is_file():
             joined = posixpath.normpath(posixpath.join(base, target))
-            return "![](" + joined + ")"
+            return "![](" + encode(joined) + ")"
         return m.group(0)
 
     original = path.read_text(encoding="utf-8")
